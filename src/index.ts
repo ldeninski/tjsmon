@@ -10,13 +10,7 @@ const main = async () => {
 
   app.assertOrHelp(await fileExists(file), `${file} not found`);
 
-  tjs.watch(file, (filename: string, event: "change" | "rename"): void => {
-    console.log(event);
-  });
-
-  tjs.spawn([tjs.exePath, "run", file], {
-    cwd: app.opts.cwd ?? tjs.cwd,
-  });
+  await app.run();
 };
 
 await main();

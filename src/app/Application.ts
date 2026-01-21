@@ -1,14 +1,11 @@
 import getopts, { type ParsedOptions } from "tjs:getopts";
+import { l } from "../util/log";
 
 export abstract class BaseApplication {
   protected constructor() {}
 
-  public DEBUG = false;
-
   public exit = (code: number = 0) => {
-    if (this.DEBUG) {
-      console.log(tjs.cwd);
-    }
+    DBG: l(tjs.cwd);
 
     tjs.exit(code);
   };
@@ -18,13 +15,11 @@ export abstract class BaseApplication {
     tjs.exit(1);
   };
 
-  public abstract printHelp: (statusCode?: number) => void;
-
   public assertOrHelp = <T>(exp: T, help?: string): NonNullable<T> => {
     if (exp instanceof Promise)
       this.fatal(new Error(`assertOrHelp called with unresolved Priomise`));
     if (!exp) {
-      if (this.DEBUG) console.log(`failed assertOrHelp(${exp}, ${help})`);
+      DBG: l(`failed assertOrHelp(${exp}, ${help})`);
       if (help) {
         console.log(help);
         this.exit(1);
@@ -42,22 +37,14 @@ export abstract class BaseApplication {
     );
   };
 
-  public abstract optsValidate: () => void;
-
   public _opts: ParsedOptions;
-  public get opts() {
-    return (this._opts ??= getopts(tjs.args.slice(3), {
+  public get opts(): ParsedOptions {
+    return (this._opts ??= getopts(tjs.args.slice(), {
       stopEarly: false,
-      boolean: ["exitcrash", "help"],
-      alias: {
-        delay: "d",
-      },
-      string: ["signal", "cwd", "delay"],
-      default: {
-        signal: "15",
-        cwd: tjs.cwd,
-        delay: "1",
-      },
     }));
   }
+
+  public abstract run: () => Promise<void>;
+  public abstract printHelp: (statusCode?: number) => void;
+  public abstract optsValidate: () => void;
 }

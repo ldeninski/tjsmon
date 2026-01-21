@@ -1,39 +1,27 @@
 import getopts, { type ParsedOptions } from "tjs:getopts";
+import { BaseApplication } from "./Application";
+import { l } from "../util/log";
+import { IterablePipe } from "../util/IterablePipe";
 
-export const opts = getopts(tjs.args.slice(3), {
-  stopEarly: false,
-  boolean: ["exitcrash", "help"],
-  alias: {
-    delay: "d",
-  },
-  string: ["signal", "cwd", "delay"],
-  default: {
-    signal: "15",
-    cwd: tjs.cwd,
-    delay: "1",
-  },
-});
-
-export class Application {
+export class Application extends BaseApplication {
   static #instance: Application | undefined = undefined;
   public static getInstance = () => (this.#instance ??= new Application());
-  private constructor() {}
 
-  public DEBUG = false;
-
-  public exit = (code: number = 0) => {
-    if (this.DEBUG) {
-      // console.log(JSON.stringify(tjs.system, undefined, 2));
-      console.log(tjs.cwd);
-    }
-
-    tjs.exit(code);
-  };
-
-  public fatal = (error: Error) => {
-    console.error(error);
-    tjs.exit(1);
-  };
+  public override get opts() {
+    return (this._opts ??= getopts(tjs.args.slice(3), {
+      stopEarly: false,
+      boolean: ["exitcrash", "help"],
+      alias: {
+        delay: "d",
+      },
+      string: ["signal", "cwd", "delay"],
+      default: {
+        signal: "SIGTERM" satisfies tjs.Signal,
+        cwd: tjs.cwd,
+        delay: "1",
+      },
+    }));
+  }
 
   public printHelp = (statusCode?: number) => {
     console.log(`Usage: tjsmon [options] <file.js> -- [file_args]
@@ -48,48 +36,96 @@ Options:
     }
   };
 
-  public assertOrHelp = <T>(exp: T, help?: string): NonNullable<T> => {
-    if (exp instanceof Promise)
-      this.fatal(new Error(`assertOrHelp called with unresolved Priomise`));
-    if (!exp) {
-      if (this.DEBUG) console.log(`failed assertOrHelp(${exp}, ${help})`);
-      if (help) {
-        console.log(help);
-        this.exit(1);
-      }
-      this.printHelp(1);
-    }
-
-    return exp!;
-  };
-
-  public getRequiredArg = (index: number = 0) => {
-    return this.assertOrHelp(
-      this.opts._[index],
-      "required argument is missing"
-    );
-  };
-
   public optsValidate = () => {
-    if (opts.help || opts._.length < 1) {
-      this.printHelp(opts._.length < 1 ? 1 : 0);
+    if (this.opts.help || this.opts._.length < 1) {
+      this.printHelp(this.opts._.length < 1 ? 1 : 0);
     }
   };
 
-  public _opts: ParsedOptions;
-  public get opts() {
-    return (this._opts ??= getopts(tjs.args.slice(3), {
-      stopEarly: false,
-      boolean: ["exitcrash", "help"],
-      alias: {
-        delay: "d",
-      },
-      string: ["signal", "cwd", "delay"],
-      default: {
-        signal: "15",
-        cwd: tjs.cwd,
-        delay: "1",
-      },
-    }));
+  #file: string | undefined;
+  public get file() {
+    return (this.#file ??= this.getRequiredArg());
   }
+
+  #terminated: boolean = false;
+  #process: tjs.Process | undefined;
+  #changesStream = new IterablePipe<string>();
+  #watch: tjs.FileWatcher | undefined;
+
+  public override run = async (): Promise<void> => {
+    tjs.addSignalListener("SIGTERM", this.terminate);
+    tjs.addSignalListener("SIGINT", this.terminate);
+
+    DBG: l(`watching "${this.file}"`);
+
+    this.#watch = tjs.watch(
+      this.file,
+      (filename: string, event: "change" | "rename"): void => {
+        this.#changesStream.push(event);
+      }
+    );
+
+    this.runSVC();
+
+    this.waitForStatus();
+    this.monitorChanges();
+  };
+
+  private waitForStatus = async () => {
+    const status = await this.#process.wait();
+
+    if (this.#terminated) return;
+    if (status.term_signal === null) {
+      // the processes exited by itself
+      DBG: l(`the processes exited by itself`);
+      DBG: l(status);
+      if (status.exit_status !== 0 && this.opts.exitcrash) {
+        this.terminate(status.exit_status);
+      }
+    }
+
+    DBG: l(`waitForStatus end`);
+  };
+
+  private monitorChanges = async () => {
+    try {
+      for await (const change of this.#changesStream) {
+        if (this.#terminated) return;
+        if (change === "change") {
+          this.killSVC();
+          this.runSVC();
+          this.waitForStatus();
+        }
+      }
+
+      DBG: l(`monitorChanges end`);
+    } catch {
+      DBG: l(`changesStream closed exiting`);
+      DBG: console.trace();
+      this.exit(0);
+    }
+  };
+
+  private terminate = (exitStatus: number = 0) => {
+    DBG: l("terminate");
+    this.#terminated = true;
+    this.#changesStream.close();
+    this.killSVC();
+    this.exit(0);
+  };
+
+  private killSVC = () => {
+    DBG: l(`killing process with ${this.opts.signal ?? "SIGTERM"}`);
+    if (this.#process) {
+      this.#process.kill(this.opts.signal ?? "SIGTERM");
+      this.#process = undefined;
+    }
+  };
+
+  private runSVC = () => {
+    DBG: l("runSVC");
+    this.#process = tjs.spawn([tjs.exePath, "run", this.file], {
+      cwd: this.opts.cwd ?? tjs.cwd,
+    });
+  };
 }

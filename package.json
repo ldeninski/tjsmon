@@ -4,7 +4,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "esbuild --watch src/index.ts --bundle --outfile=dist/index.js --external:tjs:\\* --format=esm --platform=node --target=es2023"
+    "dev": "esbuild --watch src/index.ts --bundle --outfile=dist/index.js --external:tjs:\\* --format=esm --platform=node --target=es2023 --drop-labels=DBG",
+    "dev:debug": "esbuild --watch src/index.ts --bundle --outfile=dist/index.js --external:tjs:\\* --format=esm --platform=node --target=es2023"
   },
   "keywords": [],
   "author": "",
