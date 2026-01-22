@@ -194,6 +194,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@types/node@npm:^25.0.10":
+  version: 25.0.10
+  resolution: "@types/node@npm:25.0.10"
+  dependencies:
+    undici-types: "npm:~7.16.0"
+  checksum: 10c0/9edc3c812b487c32c76eebac7c87acae1f69515a0bc3f6b545806d513eb9e918c3217bf751dc93da39f60e06bf1b0caa92258ef3a6dd6457124b2e761e54f61f
+  languageName: node
+  linkType: hard
+
 "esbuild@npm:^0.27.2":
   version: 0.27.2
   resolution: "esbuild@npm:0.27.2"
@@ -290,13 +299,21 @@ __metadata:
   languageName: node
   linkType: hard
 
+"tjs-node-compat@link:../tjs-node-compat::locator=tjsmon%40workspace%3A.":
+  version: 0.0.0-use.local
+  resolution: "tjs-node-compat@link:../tjs-node-compat::locator=tjsmon%40workspace%3A."
+  languageName: node
+  linkType: soft
+
 "tjsmon@workspace:.":
   version: 0.0.0-use.local
   resolution: "tjsmon@workspace:."
   dependencies:
     "@txikijs/types": "npm:^24.12.0"
+    "@types/node": "npm:^25.0.10"
     esbuild: "npm:^0.27.2"
     lodash-es: "npm:^4.17.22"
+    tjs-node-compat: "link:../tjs-node-compat"
     typescript: "npm:^5.9.3"
   languageName: unknown
   linkType: soft
@@ -318,5 +335,12 @@ __metadata:
     tsc: bin/tsc
     tsserver: bin/tsserver
   checksum: 10c0/ad09fdf7a756814dce65bc60c1657b40d44451346858eea230e10f2e95a289d9183b6e32e5c11e95acc0ccc214b4f36289dcad4bf1886b0adb84d711d336a430
+  languageName: node
+  linkType: hard
+
+"undici-types@npm:~7.16.0":
+  version: 7.16.0
+  resolution: "undici-types@npm:7.16.0"
+  checksum: 10c0/3033e2f2b5c9f1504bdc5934646cb54e37ecaca0f9249c983f7b1fc2e87c6d18399ebb05dc7fd5419e02b2e915f734d872a65da2e3eeed1813951c427d33cc9a
   languageName: node
   linkType: hard

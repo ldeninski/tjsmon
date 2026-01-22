@@ -21,6 +21,9 @@
       "ES2023",
       "WebWorker"
     ],
-    "noImplicitOverride": true
+    "noImplicitOverride": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "allowJs": true
   }
 }

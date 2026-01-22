@@ -2,6 +2,7 @@ import getopts, { type ParsedOptions } from "tjs:getopts";
 import { BaseApplication } from "./Application";
 import { l } from "../util/log";
 import { IterablePipe } from "../util/IterablePipe";
+import { watch, CompatWatcher } from "tjs-node-compat/fs";
 
 export class Application extends BaseApplication {
   static #instance: Application | undefined = undefined;
@@ -50,7 +51,7 @@ Options:
   #terminated: boolean = false;
   #process: tjs.Process | undefined;
   #changesStream = new IterablePipe<string>();
-  #watch: tjs.FileWatcher | undefined;
+  #watch: CompatWatcher | undefined;
 
   public override run = async (): Promise<void> => {
     tjs.addSignalListener("SIGTERM", this.terminate);
@@ -58,9 +59,9 @@ Options:
 
     DBG: l(`watching "${this.file}"`);
 
-    this.#watch = tjs.watch(
+    this.#watch = watch(
       this.file,
-      (filename: string, event: "change" | "rename"): void => {
+      (event: "change" | "rename", filename: string): void => {
         this.#changesStream.push(event);
       }
     );
